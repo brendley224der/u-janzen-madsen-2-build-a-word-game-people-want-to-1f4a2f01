@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letter Market — Buy letters. Sell words.</title>
+<style>
+  :root {
+    --backdrop: #f3e6cf;
+    --panel: #fff8ec;
+    --panel-edge: #c9a872;
+    --ink: #3a2a1a;
+    --muted: #7a6248;
+    --wood: #6b4a2f;
+    --wood-dark: #4e3319;
+    --amber: #e8a33d;
+    --green: #2f6b4f;
+    --green-soft: #dcefe2;
+    --red: #b3402e;
+    --red-soft: #f7ddd6;
+    --tile: #fffdf6;
+    --tile-edge: #d8b98a;
+    --hot: #c22e6e;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--backdrop); color: var(--ink); font-family: var(--font); }
+  #app { max-width: 1160px; margin: 0 auto; padding: 14px 18px 20px; }
+
+  /* Header: name, the run's numbers, and the how-to button. */
+  #topbar { display: flex; align-items: center; gap: 18px; padding: 4px 2px 8px; border-bottom: 3px solid var(--wood); }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark { width: 52px; height: 52px; flex: none; display: grid; place-items: center;
+    background: var(--amber); color: var(--wood-dark); font-weight: 800; font-size: 22px;
+    border: 3px solid var(--wood-dark); border-radius: 10px; }
+  .brand h1 { margin: 0; font-size: 30px; line-height: 1; letter-spacing: 0.5px; }
+  .brand p { margin: 4px 0 0; font-size: 15px; color: var(--muted); font-style: italic; }
+  .stats { margin-left: auto; display: flex; gap: 10px; }
+  .stat { min-width: 86px; padding: 6px 10px; background: var(--panel); border: 2px solid var(--panel-edge);
+    border-radius: 10px; text-align: center; }
+  .stat .label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .stat .value { display: block; font-size: 24px; font-weight: 800; line-height: 1.15; }
+  .stat.coins .value { color: var(--green); }
+
+  button { font-family: var(--font); cursor: pointer; }
+  #howto-btn { flex: none; padding: 10px 16px; font-size: 15px; font-weight: 700; color: var(--panel);
+    background: var(--wood); border: 2px solid var(--wood-dark); border-radius: 10px; }
+  #howto-btn:hover { background: var(--wood-dark); }
+
+  /* One-line feedback under the header; good news green, bad news red. */
+  #message { min-height: 26px; margin: 6px 2px 0; font-size: 17px; font-weight: 600; }
+  #message.good { color: var(--green); }
+  #message.bad { color: var(--red); }
+
+  #board { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 6px; align-items: start; }
+  .panel { background: var(--panel); border: 2px solid var(--panel-edge); border-radius: 14px; padding: 12px 14px; }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .panel h2 { margin: 0; font-size: 20px; white-space: nowrap; }
+  .hint { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  #hot-note { font-size: 14px; font-weight: 700; color: var(--hot); }
+
+  /* Letter tiles: big letter, price below, badges for hot and bargain. */
+  .tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; min-height: 66px; }
+  .tile { position: relative; width: 68px; height: 66px; padding: 0; background: var(--tile);
+    border: 2px solid var(--tile-edge); border-radius: 10px; color: var(--ink); }
+  .tile .letter { display: block; font-size: 30px; font-weight: 800; line-height: 1.05; }
+  .tile .price { display: block; font-size: 14px; font-weight: 700; color: var(--green); }
+  .tile .badge { position: absolute; top: -9px; right: -7px; padding: 1px 7px; font-size: 11px; font-weight: 800;
+    color: #fff; border-radius: 20px; }
+  .tile .badge.hot { background: var(--hot); }
+  .tile .badge.bargain { background: var(--green); }
+  .tile:hover:not(:disabled) { border-color: var(--wood); transform: translateY(-2px); }
+  .tile:disabled { opacity: 0.45; cursor: default; }
+  .tile.in-tray { border-color: var(--amber); background: #fdf0d3; }
+  .tile.empty-note { width: 100%; min-height: 66px; display: grid; place-items: center;
+    border: 2px dashed var(--tile-edge); border-radius: 10px; color: var(--muted); font-size: 15px; }
+
+  .tray-wrap { margin-top: 16px; padding-top: 14px; border-top: 2px dashed var(--panel-edge); }
+  #tray-value { font-size: 17px; font-weight: 800; color: var(--green); }
+  #tray-value:empty { display: none; }
+  .tray .tile { background: #fdf0d3; border-color: var(--amber); }
+  .tray-actions { display: flex; gap: 10px; margin-top: 12px; }
+  #sell-btn { flex: 1; padding: 12px; font-size: 18px; font-weight: 800; color: #fff; background: var(--green);
+    border: 2px solid #1e4a35; border-radius: 10px; }
+  #sell-btn:hover:not(:disabled) { background: #265f43; }
+  #sell-btn:disabled { opacity: 0.45; cursor: default; }
+  #clear-btn { padding: 12px 18px; font-size: 16px; font-weight: 700; color: var(--wood);
+    background: var(--panel); border: 2px solid var(--wood); border-radius: 10px; }
+
+  .ledger-wrap { margin-top: 16px; padding-top: 12px; border-top: 2px dashed var(--panel-edge); }
+  .ledger-wrap h2 { font-size: 18px; }
+  #ledger { list-style: none; margin: 8px 0 0; padding: 0; max-height: 84px; overflow: auto; }
+  #ledger li { display: flex; justify-content: space-between; padding: 4px 2px; font-size: 16px;
+    border-bottom: 1px solid #eadfc8; }
+  #ledger li .word { font-weight: 800; letter-spacing: 1px; }
+  #ledger li .value { font-weight: 700; color: var(--green); }
+  #ledger li.empty { color: var(--muted); border-bottom: none; font-style: italic; }
+
+  #close-day-btn { width: 100%; margin-top: 16px; padding: 13px; font-size: 17px; font-weight: 800; color: var(--panel);
+    background: var(--wood); border: 2px solid var(--wood-dark); border-radius: 10px; }
+  #close-day-btn:hover:not(:disabled) { background: var(--wood-dark); }
+  #close-day-btn:disabled { opacity: 0.45; cursor: default; }
+
+  /* Overlays: the title / how-to screen and the end of the run. */
+  .overlay { position: fixed; inset: 0; background: rgba(58, 42, 26, 0.55); display: grid; place-items: center; z-index: 10; }
+  .overlay[hidden] { display: none; }
+  .sheet { width: min(680px, 92vw); max-height: 92vh; overflow: auto; background: var(--panel);
+    border: 3px solid var(--wood); border-radius: 16px; padding: 18px 26px; }
+  .sheet h1 { margin: 0; font-size: 32px; text-align: center; }
+  .sheet .tagline { margin: 4px 0 0; text-align: center; font-size: 16px; font-style: italic; color: var(--muted); }
+  .sheet h2 { margin: 12px 0 4px; font-size: 18px; }
+  .sheet ol, .sheet ul { margin: 4px 0; padding-left: 24px; font-size: 15px; line-height: 1.4; }
+  .sheet li { margin: 3px 0; }
+  .sheet .twist { background: var(--green-soft); border: 2px solid var(--green); border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .sheet .controls { background: #fdf0d3; border: 2px solid var(--amber); border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .sheet .big-btn { display: block; width: 100%; margin-top: 14px; padding: 12px; font-size: 18px; font-weight: 800;
+    color: #fff; background: var(--green); border: 2px solid #1e4a35; border-radius: 12px; }
+  .sheet .big-btn:hover { background: #265f43; }
+  .sheet .ghost-btn { display: block; width: 100%; margin-top: 10px; padding: 11px; font-size: 16px; font-weight: 700;
+    color: var(--wood); background: var(--panel); border: 2px solid var(--wood); border-radius: 12px; }
+  #end-rank { text-align: center; font-size: 30px; font-weight: 800; color: var(--green); margin: 8px 0 0; }
+  #end-line { text-align: center; font-size: 17px; font-style: italic; color: var(--muted); margin: 4px 0 0; }
+  .end-numbers { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
+  .end-numbers .stat { min-width: 120px; }
+  #end-best { text-align: center; font-size: 17px; margin-top: 14px; }
+  #end-best b { letter-spacing: 1px; }
+
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-mark">LM</span>
+      <div><h1>Letter Market</h1><p>Buy letters. Sell words.</p></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="label">Day</span><span id="stat-day" class="value">–</span></div>
+      <div class="stat coins"><span class="label">Coins</span><span id="stat-coins" class="value">60</span></div>
+      <div class="stat"><span class="label">Score</span><span id="stat-score" class="value">0</span></div>
+      <div class="stat"><span class="label">Target</span><span id="stat-target" class="value">150</span></div>
+    </div>
+    <button id="howto-btn" type="button">How to play</button>
+  </header>
+
+  <p id="message" role="status" aria-live="polite"></p>
+
+  <main id="board">
+    <section class="panel" id="market-panel" aria-label="Today's market">
+      <div class="panel-head"><h2>Today's market</h2><span id="hot-note"></span></div>
+      <div id="market" class="tiles"></div>
+      <p class="hint">Click a letter to buy it. Green tags are bargains at half price; the pink tag is today's hot letter — it sells for double.</p>
+    </section>
+
+    <section class="panel" id="stall-panel" aria-label="Your stall">
+      <div class="panel-head"><h2>Your satchel</h2><span class="hint">Shift-click returns one for half back</span></div>
+      <div id="satchel" class="tiles"></div>
+
+      <div class="tray-wrap">
+        <div class="panel-head"><h2>Word tray</h2><span id="tray-value"></span></div>
+        <div id="tray" class="tiles tray"></div>
+        <div class="tray-actions">
+          <button id="sell-btn" type="button">Sell word (Enter)</button>
+          <button id="clear-btn" type="button">Clear</button>
+        </div>
+      </div>
+
+      <div class="ledger-wrap">
+        <h2>Sold</h2>
+        <ul id="ledger"></ul>
+      </div>
+      <button id="close-day-btn" type="button">Close the market — end day</button>
+    </section>
+  </main>
+</div>
+
+<div id="howto-overlay" class="overlay">
+  <div class="sheet" role="dialog" aria-label="How to play Letter Market">
+    <h1>Letter Market</h1>
+    <p class="tagline">Buy letters. Sell words. Beat the market.</p>
+    <h2>How to play</h2>
+    <ol>
+      <li>Each of the 5 market days shows 10 letters for sale. Click one to buy it into your satchel.</li>
+      <li>Spell a word from your satchel — click its letters, or just type.</li>
+      <li>Sell the word: it pays the letters' values plus 5 coins for every letter past the third.</li>
+      <li>Close the market to end the day. Unsold letters spoil — buy only what you can sell.</li>
+      <li>Reach <b>150 coins</b> by the end of day 5 to take the market crown.</li>
+    </ol>
+    <div class="twist">
+      <b>The twist — the market plays back.</b> Every day one letter is <b>hot</b> and sells for double,
+      and two letters are <b>bargains</b> at half price. A cheap letter bought on a bargain day and sold
+      hot is where the real money is — so the best word is not always the longest one.
+    </div>
+    <div class="controls">
+      <b>Controls.</b> Mouse: click market letters to buy, satchel letters to spell or return, buttons to sell
+      and close the day. Keyboard: type letters to spell, <b>Backspace</b> to take a letter back,
+      <b>Enter</b> to sell, <b>Esc</b> to close this panel.
+    </div>
+    <button id="start-btn" class="big-btn" type="button">Open the market — day 1</button>
+    <button id="howto-close-btn" class="ghost-btn" type="button" hidden>Back to the market</button>
+  </div>
+</div>
+
+<div id="end-overlay" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-label="End of the run">
+    <h1 id="end-title">The market closes</h1>
+    <p id="end-rank"></p>
+    <p id="end-line"></p>
+    <div class="end-numbers">
+      <div class="stat coins"><span class="label">Final coins</span><span id="end-coins" class="value">0</span></div>
+      <div class="stat"><span class="label">Score</span><span id="end-score" class="value">0</span></div>
+      <div class="stat"><span class="label">Words sold</span><span id="end-words" class="value">0</span></div>
+    </div>
+    <p id="end-best"></p>
+    <button id="again-btn" class="big-btn" type="button">Play again</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
